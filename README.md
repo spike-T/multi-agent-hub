@@ -1,5 +1,10 @@
 # Multi-Agent Hub
 
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange.svg)](LICENSE)
+[![Commercial Use: Prohibited](https://img.shields.io/badge/Commercial%20Use-Prohibited-red.svg)](LICENSE)
+
+> **🚫 不可商用**：本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，仅允许个人学习、研究、实验、业余爱好，以及慈善/教育/公共科研/政府等非商业组织使用；**任何商业用途（含公司内部生产使用、SaaS、转售、付费服务）均需另行取得版权方书面授权**。
+
 把本机已登录的几个 AI 客户端（桌面端 App + 无头 CLI）当成可调度的执行器，用一个本地看板统一派单、串行跑流水线、失败自动换人、跑完自验收。
 
 - 零 npm 依赖，纯 Node ESM（需要 **Node.js ≥ 22**，Windows）
@@ -144,4 +149,4 @@ scripts/                Codex 额度看门狗
 - 各客户端登录态、会员/套餐额度由客户端自身管理，本工具不改、不绕；额度上限仍然是各家账号的上限。
 - 桌面端驱动靠 UI 自动化 + DOM 选择器，客户端升级可能失效；请只在你自己有权限的账号/机器上使用，并自行确认不违反对应产品的使用条款。
 - 不要把 `hub.config.json` 里的本机路径、账号信息直接公开；仓库自带脱敏示例配置。
-- 许可证：MIT（见 `LICENSE`）。
+- 许可证：**PolyForm Noncommercial License 1.0.0（不可商用）**，全文见 [`LICENSE`](LICENSE)；二次分发时须保留 LICENSE 及 `Required Notice:` 行。
