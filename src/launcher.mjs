@@ -6,6 +6,20 @@ import { getCdpVersion } from './cdp-client.mjs';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// 豆包等桌面端新版为「外层启动器 Application\X.exe + 内层 app\X.exe」：
+// 直接启动内层 exe 会被启动器重新拉起并丢掉 --remote-debugging-port，
+// 所以若 exePath 指向 app\ 目录且上层存在同名启动器，则改用外层启动器（参数会被原样透传）。
+function resolveLaunchTarget(exePath) {
+  try {
+    const dir = path.dirname(exePath);
+    if (path.basename(dir).toLowerCase() === 'app') {
+      const outer = path.join(path.dirname(dir), path.basename(exePath));
+      if (fs.existsSync(outer)) return outer;
+    }
+  } catch {}
+  return exePath;
+}
+
 function getRunningProcesses() {
   return new Promise((resolve) => {
     execFile('powershell.exe', [
@@ -103,7 +117,7 @@ export async function launchAndConnectWorker(config, workerId) {
   const outLog = fs.openSync(path.join(os.tmpdir(), `hub_${safeName}_out.log`), 'a');
   const errLog = fs.openSync(path.join(os.tmpdir(), `hub_${safeName}_err.log`), 'a');
 
-  const child = spawn(w.exePath, [`--remote-debugging-port=${w.cdpPort}`], {
+  const child = spawn(resolveLaunchTarget(w.exePath), [`--remote-debugging-port=${w.cdpPort}`], {
     detached: true,
     stdio: ['ignore', outLog, errLog],
     windowsHide: false,
