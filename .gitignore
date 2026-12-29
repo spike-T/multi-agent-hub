@@ -1,0 +1,7 @@
+# runtime data
+.hub/
+data/
+*.log
+
+# deps (项目零依赖，留个兜底)
+node_modules/

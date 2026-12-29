@@ -1,0 +1,19 @@
+{
+  "name": "multi-agent-hub",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "description": "Local Multi-Agent Hub: Role -> Worker -> Driver(cdp/cli) task scheduler with serial queue, auto-fallback, verification gate, worktree kanban, cron and stdio MCP server. Zero npm dependencies.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "mcp": "node src/hub-mcp.mjs",
+    "test:cdp": "node src/test-cdp-driver.mjs",
+    "test:webhook": "node src/test-webhook.mjs",
+    "test:dispatched": "node src/test-dispatched-by.mjs",
+    "watchdog:codex": "node scripts/codex-quota-watchdog.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

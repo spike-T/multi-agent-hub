@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Multi-Agent Hub v2 · 全自动编排与任务追踪大屏</title>
+  <style>
+    :root {
+      --bg:#0b0f14; --card:#131922; --card2:#0f141c; --border:#263040;
+      --text:#e6edf3; --muted:#8b949e; --green:#3fb950; --yellow:#d29922;
+      --red:#f85149; --blue:#58a6ff; --purple:#a371f7;
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); padding:16px; }
+    .wrap { max-width:1440px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:12px; }
+    h1 { margin:0; font-size:20px; letter-spacing:.3px; }
+    .tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+    .tab-btn { background:var(--card); border:1px solid var(--border); color:var(--muted); padding:8px 16px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; }
+    .tab-btn.active { background:#1f6feb; border-color:#388bfd; color:#fff; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+
+    .badge { padding:3px 9px; border-radius:999px; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:5px; }
+    .b-green { background:rgba(63,185,80,.15); color:var(--green); border:1px solid rgba(63,185,80,.4); }
+    .b-yellow { background:rgba(210,153,34,.15); color:var(--yellow); border:1px solid rgba(210,153,34,.4); }
+    .b-blue { background:rgba(88,166,255,.15); color:var(--blue); border:1px solid rgba(88,166,255,.4); }
+    .b-purple { background:rgba(163,113,247,.15); color:var(--purple); border:1px solid rgba(163,113,247,.4); }
+    .b-gray { background:rgba(139,148,158,.15); color:var(--muted); border:1px solid var(--border); }
+    .b-red { background:rgba(248,81,73,.15); color:var(--red); border:1px solid rgba(248,81,73,.4); }
+    .dot { width:7px; height:7px; border-radius:50%; background:currentColor; display:inline-block; }
+    .pulse { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.82); } }
+
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+    .card h3 { margin:0 0 8px 0; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .section-title { font-size:14px; font-weight:600; margin:12px 0 10px; color:#c9d1d9; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+
+    .monitor-grid { display:grid; grid-template-columns: 1.65fr 1fr; gap:14px; }
+    .two-col { display:grid; grid-template-columns:1fr 1.15fr; gap:14px; }
+    @media (max-width:960px) { .monitor-grid, .two-col { grid-template-columns: 1fr; } }
+
+    /* Visual Stage Stepper */
+    .stepper { display:flex; align-items:center; gap:4px; margin:8px 0; flex-wrap:wrap; }
+    .st-node { font-size:11px; padding:3px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); background:#0d1117; }
+    .st-node.done { border-color:rgba(63,185,80,.45); color:var(--green); background:rgba(63,185,80,.08); }
+    .st-node.active { border-color:var(--blue); color:#fff; background:#1f6feb; font-weight:600; }
+    .st-node.failed { border-color:var(--red); color:var(--red); background:rgba(248,81,73,.12); }
+    .st-arrow { color:#484f58; font-size:11px; }
+
+    /* Dual Prompt / Output panes */
+    .io-split { display:grid; grid-template-columns: 1fr 1.25fr; gap:10px; margin-top:8px; }
+    @media (max-width:860px) { .io-split { grid-template-columns: 1fr; } }
+    .io-box { background:#06090e; border:1px solid #1f2836; border-radius:6px; padding:8px 10px; }
+    .io-label { font-size:11px; color:var(--muted); margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; }
+    .io-content { font-size:12px; font-family:Consolas, "Microsoft YaHei", monospace; max-height:130px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; color:#d2dce8; line-height:1.5; }
+    .io-box.prompt-box { border-left:2px solid var(--purple); }
+    .io-box.reply-box { border-left:2px solid var(--green); }
+
+    .live-task-card { background:var(--card2); border:1px solid #2b3a50; border-left:3px solid var(--blue); border-radius:8px; padding:12px; margin-bottom:10px; }
+    .live-task-card.done { border-left-color:var(--green); }
+    .live-task-card.failed { border-left-color:var(--red); }
+
+    /* Task Tracking Ledger Cards */
+    .ledger-card { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:10px; }
+    .ledger-card.RUNNING { border-left:3px solid var(--blue); }
+    .ledger-card.DONE { border-left:3px solid var(--green); }
+    .ledger-card.FAILED { border-left:3px solid var(--red); }
+
+    .event-feed { background:#06090e; border:1px solid var(--border); border-radius:8px; padding:10px; height:320px; overflow-y:auto; font-family:Consolas, monospace; font-size:12px; line-height:1.5; }
+    .ev-line { margin-bottom:4px; border-bottom:1px dashed rgba(255,255,255,.04); padding-bottom:3px; }
+    .ev-ts { color:#6e7681; margin-right:6px; }
+    .ev-src { color:var(--blue); font-weight:600; margin-right:6px; }
+    .ev-success { color:var(--green); }
+    .ev-warn { color:var(--yellow); }
+    .ev-error { color:var(--red); }
+
+    .queue-box { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+    .queue-box.waiting { border-color:var(--yellow); background:rgba(210,153,34,.06); }
+    .steps-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .step-pill { padding:4px 9px; border-radius:6px; font-size:11px; border:1px solid var(--border); background:#0d1117; }
+    .step-pill.DONE { border-color:rgba(63,185,80,.5); color:var(--green); }
+    .step-pill.RUNNING { border-color:var(--blue); color:var(--blue); background:rgba(88,166,255,.1); }
+    .step-pill.WAITING_APPROVAL { border-color:var(--yellow); color:var(--yellow); background:rgba(210,153,34,.15); }
+    .step-pill.FAILED, .step-pill.REJECTED { border-color:var(--red); color:var(--red); }
+
+    .workers-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(265px, 1fr)); gap:12px; margin-bottom:14px; }
+    .meta { font-size:12px; color:var(--muted); margin-bottom:6px; line-height:1.45; }
+    .cfg-row { display:flex; gap:6px; align-items:center; margin-top:5px; flex-wrap:wrap; }
+    .cfg-row label { font-size:11px; color:var(--muted); }
+    .cfg-row select { font-size:12px; padding:3px 6px; }
+
+    .kanban-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+    @media (max-width:1100px) { .kanban-grid { grid-template-columns:repeat(2, 1fr); } }
+    @media (max-width:640px) { .kanban-grid { grid-template-columns:1fr; } }
+    .kanban-col { background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:10px; min-height:280px; }
+    .kanban-col h4 { margin:0 0 10px 0; font-size:13px; display:flex; justify-content:space-between; color:#c9d1d9; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    .k-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:8px; font-size:12px; }
+    .k-card-title { font-weight:600; font-size:13px; margin-bottom:4px; }
+
+    .step-editor { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px; }
+
+    /* Modal for Full Task Detail */
+    .modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center; z-index:999; padding:20px; }
+    .modal-mask.open { display:flex; }
+    .modal-box { background:var(--card); border:1px solid #30363d; border-radius:12px; width:min(1100px, 96vw); max-height:90vh; display:flex; flex-direction:column; overflow:hidden; }
+    .modal-head { padding:12px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .modal-body { padding:14px 16px; overflow-y:auto; flex:1; }
+    .modal-body pre { max-height:320px; }
+
+    button { background:#21262d; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 11px; cursor:pointer; font-size:12px; }
+    button:hover { border-color:var(--blue); }
+    button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; }
+    button.success { background:rgba(63,185,80,.2); border-color:var(--green); color:var(--green); }
+    button.warn { background:rgba(210,153,34,.2); border-color:var(--yellow); color:var(--yellow); }
+    button.danger { background:rgba(248,81,73,.15); border-color:var(--red); color:var(--red); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); }
+    select, input[type="text"], input[type="number"], input[type="time"], textarea {
+      background:#0d1117; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:12px;
+    }
+    textarea { width:100%; min-height:68px; resize:vertical; font-family:inherit; font-size:13px; }
+    pre { background:#06090e; border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px; overflow:auto; max-height:220px; white-space:pre-wrap; margin:6px 0 0 0; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Multi-Agent Hub v2 · 全自动任务追踪与协同大屏</h1>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;">派发内容 ↔ 对面输出 ↔ 实时进度阶段同屏追踪 · 自动降级 · 豆包项目组 · Cron · Worktree看板 · MCP</div>
+    </div>
+    <div class="row" style="margin:0;">
+      <span id="sseStatus" class="badge b-yellow"><span class="dot pulse"></span>连接实时流...</span>
+      <span id="masterStatus" class="badge b-gray">检测 Master Hub...</span>
+      <button onclick="runProbe()" id="btnProbe">探测 DOM</button>
+      <button onclick="refreshAll()">全局刷新</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tab-monitor', this)">1. 任务实况追踪 & 派单</button>
+    <button class="tab-btn" onclick="switchTab('tab-pipeline', this)">2. 多步流水线 & 定时任务 (Cron)</button>
+    <button class="tab-btn" onclick="switchTab('tab-kanban', this)">3. Worktree 任务看板</button>
+    <button class="tab-btn" onclick="switchTab('tab-system', this)">4. 自动降级 & MCP 接入</button>
+  </div>
+
+  <!-- TAB 1: Real-time Monitor, Task Tracking Ledger & Dispatch -->
+  <div id="tab-monitor" class="tab-panel active">
+    <div class="monitor-grid">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">
+          <span>正在进行的任务与队列（实时阶段进度 + 指令内容 + 流式输出）</span>
+          <span id="activeCountBadge" class="badge b-gray">空闲中</span>
+        </div>
+        <div id="liveQueuesBox"></div>
+        <div id="liveTasksBox">
+          <div style="color:var(--muted);font-size:13px;padding:14px 0;text-align:center;">
+            当前没有运行中的任务。下方「已派发任务追踪台账」可直接查看每一笔任务的派发内容、对面输出与最终进度。
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">
+          <span>实时事件流（Live Log）</span>
+          <span style="font-size:11px;color:var(--muted);">SSE 毫秒推送</span>
+        </div>
+        <div id="eventFeed" class="event-feed"></div>
+      </div>
+    </div>
+
+    <!-- Inline Task Tracking Ledger directly on Tab 1 -->
+    <div class="card">
+      <div class="section-title" style="margin-top:0;">
+        <span>已派发任务追踪台账（派了什么任务 · 进行到哪儿 · 对面输出了什么）</span>
+        <div class="row" style="margin:0;">
+          <select id="ledgerFilterWorker" onchange="renderTaskLedger()">
+            <option value="">全部节点</option>
+          </select>
+          <select id="ledgerFilterStatus" onchange="renderTaskLedger()">
+            <option value="">全部状态</option>
+            <option value="RUNNING">进行中</option>
+            <option value="DONE">已完成</option>
+            <option value="FAILED">失败</option>
+          </select>
+          <button onclick="refreshStatus()">刷新台账</button>
+        </div>
+      </div>
+      <div id="taskLedgerList"></div>
+    </div>
+
+    <div class="section-title">客户端与执行节点（切换默认模型、推理档位与豆包项目组）</div>
+    <div id="workersGrid" class="workers-grid"></div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">角色路由表（随时热切换）</div>
+        <table>
+          <thead><tr><th>角色</th><th>职责</th><th>绑定节点</th></tr></thead>
+          <tbody id="rolesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">快捷派单实测</div>
+        <div class="row">
+          <select id="dispatchWorker" onchange="syncDispatchOptions()"></select>
+          <select id="dispatchModel"></select>
+          <select id="dispatchEffort" style="display:none;"></select>
+          <select id="dispatchProject" style="display:none;"></select>
+          <select id="sessionMode">
+            <option value="new">开新对话 (new)</option>
+            <option value="continue">老对话继续 (continue)</option>
+          </select>
+          <button class="primary" onclick="sendTestTask()" id="btnSend">派发任务</button>
+        </div>
+        <textarea id="dispatchPrompt" placeholder="输入指令... 派发后上方实时大屏会立刻显示进度条、任务内容和对面流式输出"></textarea>
+        <pre id="dispatchOutput">等待派单...</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Pipeline Builder & Cron Scheduler -->
+  <div id="tab-pipeline" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">
+          <span>可视化多步流水线编排（支持 {{step1.reply}} / {{prev.reply}}）</span>
+          <button onclick="addPipelineStep()">+ 添加步骤</button>
+        </div>
+        <div class="row">
+          <input type="text" id="plTitle" placeholder="流水线名称（例：我的项目每日晨间巡检）" style="flex:1;" />
+          <label style="font-size:12px;color:var(--muted);">步间间隔(ms):</label>
+          <input type="number" id="plDelay" value="2000" style="width:85px;" />
+        </div>
+        <div id="pipelineStepsBox"></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="primary" onclick="runPipelineNow()">一键后台全自动执行</button>
+          <button class="success" onclick="saveCurrentTemplate()">保存为可复用模板</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="section-title" style="margin-top:0;">已保存的流水线模板</div>
+          <div id="templatesList" style="font-size:12px;color:var(--muted);">暂无模板</div>
+        </div>
+
+        <div class="card">
+          <div class="section-title" style="margin-top:0;">定时任务（Cron 自动触发）</div>
+          <div class="row">
+            <input type="text" id="schName" placeholder="任务名" style="width:140px;" />
+            <select id="schTemplate"></select>
+            <select id="schMode" onchange="toggleSchMode()">
+              <option value="daily">每天定点</option>
+              <option value="interval">每隔 N 分钟</option>
+            </select>
+            <input type="time" id="schTime" value="09:00" />
+            <input type="number" id="schInterval" value="60" min="1" style="width:70px;display:none;" />
+            <button class="primary" onclick="createSchedule()">添加定时</button>
+          </div>
+          <div id="schedulesList" style="font-size:12px;color:var(--muted);">暂无定时任务</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Worktree Kanban -->
+  <div id="tab-kanban" class="tab-panel">
+    <div class="card">
+      <div class="section-title" style="margin-top:0;">新建隔离 Worktree 任务卡（适配 Antigravity 排单 + 独立 worktree 执行）</div>
+      <div class="row">
+        <input type="text" id="kbTitle" placeholder="任务标题（如 DS-128 音频降噪模块）" style="width:240px;" />
+        <select id="kbWorker"></select>
+        <input type="text" id="kbWorktree" placeholder="独立 Worktree 路径（如 D:\worktrees\feat-xxx）" style="flex:1;" />
+        <input type="text" id="kbVerify" placeholder="验收命令（可选，如 npm test / cargo check）" style="width:230px;" />
+        <button class="primary" onclick="addKanbanCard()">添加卡片</button>
+      </div>
+      <textarea id="kbPrompt" style="min-height:54px;" placeholder="派给该 Worktree 的执行提示词..."></textarea>
+    </div>
+
+    <div class="kanban-grid">
+      <div class="kanban-col"><h4><span>待办 (Todo)</span><span id="cnt-todo">0</span></h4><div id="col-todo"></div></div>
+      <div class="kanban-col"><h4><span>进行中 (In Progress)</span><span id="cnt-in_progress">0</span></h4><div id="col-in_progress"></div></div>
+      <div class="kanban-col"><h4><span>待验收 (Review)</span><span id="cnt-review">0</span></h4><div id="col-review"></div></div>
+      <div class="kanban-col"><h4><span>已完成 (Done)</span><span id="cnt-done">0</span></h4><div id="col-done"></div></div>
+    </div>
+
+    <div class="card" id="gitInspectCard" style="margin-top:14px;display:none;">
+      <div class="section-title" style="margin-top:0;">
+        <span id="gitInspectTitle">Worktree Git 验货详情</span>
+        <button onclick="document.getElementById('gitInspectCard').style.display='none'">关闭</button>
+      </div>
+      <pre id="gitInspectBody"></pre>
+    </div>
+  </div>
+
+  <!-- TAB 4: Auto-Fallback & MCP -->
+  <div id="tab-system" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">限额 / 报错自动降级链（Auto-Fallback）</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">主节点触发用量上限、超时或异常时，自动按顺序切换备用节点无缝顶上。</div>
+        <table>
+          <thead><tr><th>主节点</th><th>降级备用顺序（逗号分隔 workerId）</th><th>操作</th></tr></thead>
+          <tbody id="fallbackBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">标准 MCP Server 接入（供 Antigravity / Claude / Codex 互调）</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+          将下方配置加入 Antigravity / Claude Code 的 MCP 设置后，它们排完无冲突任务即可直接调用 <code>hub_dispatch</code>、<code>hub_start_queue</code>、<code>hub_worktree_board</code> 扔进本 Hub 全自动执行：
+        </div>
+        <pre id="mcpSnippetBox">{
+  "mcpServers": {
+    "multi-agent-hub": {
+      "command": "node",
+      "args": ["D:\\your\\path\\multi-agent-hub\\src\\hub-mcp.mjs"]
+    }
+  }
+}</pre>
+        <div class="row" style="margin-top:8px;">
+          <button class="primary" onclick="copyMcpSnippet()">复制 MCP 配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full Task Detail Modal -->
+<div id="taskModal" class="modal-mask" onclick="if(event.target===this) closeTaskModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <b id="tmTitle" style="font-size:15px;">任务详情</b>
+        <span id="tmBadges" style="margin-left:8px;"></span>
+      </div>
+      <div class="row" style="margin:0;">
+        <button onclick="copyModalField('prompt')">复制任务指令</button>
+        <button class="primary" onclick="copyModalField('reply')">复制对面输出</button>
+        <button onclick="closeTaskModal()">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div id="tmMeta" class="meta" style="margin-bottom:10px;"></div>
+      <div class="section-title" style="margin-top:4px;">📤 派发的完整任务内容（brief.md）</div>
+      <pre id="tmPrompt" style="border-left:3px solid var(--purple);"></pre>
+      <div class="section-title">📥 对面的完整输出（receipt.done.md）</div>
+      <pre id="tmReply" style="border-left:3px solid var(--green);"></pre>
+      <div id="tmExtraWrap" style="display:none;">
+        <div class="section-title">⚙️ 降级记录 / 卡口校验 / 报错信息</div>
+        <pre id="tmExtra"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let statusData = null;
+let doubaoProjects = [];
+let templatesData = [];
+let schedulesData = [];
+let kanbanData = [];
+let currentModalDetail = null;
+let pipelineSteps = [
+  { workerId: 'doubao_desktop', sessionMode: 'new', projectName: '主对话', prompt: '请给出简短的 3 点方案摘要。', expectContains: '', verifyCmd: '', requireApproval: false },
+  { workerId: 'claude_cli', sessionMode: 'new', projectName: '', prompt: '基于上一步方案进行工程评审：\n{{step1.reply}}', expectContains: '', verifyCmd: '', requireApproval: false }
+];
+
+const liveTasksMap = new Map();
+const liveQueuesMap = new Map();
+let eventsList = [];
+
+function esc(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function fmtTime(iso) {
+  if (!iso) return '';
+  try { return new Date(iso).toLocaleTimeString('zh-CN', { hour12: false }); } catch { return ''; }
+}
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+function stateBadge(s, busy) {
+  if (busy) return '<span class="badge b-blue"><span class="dot pulse"></span>执行中</span>';
+  if (s === 'ready') return '<span class="badge b-green">在线就绪</span>';
+  if (s === 'running_no_cdp') return '<span class="badge b-yellow">未带CDP</span>';
+  if (s === 'not_installed') return '<span class="badge b-red">未安装</span>';
+  return '<span class="badge b-gray">未运行</span>';
+}
+
+// Visual 5-step progress stepper for any task
+function renderStageStepper(stage, status) {
+  const steps = [
+    { key: 'start', label: '① 派发' },
+    { key: 'connect', label: '② 连接/切模型' },
+    { key: 'inject', label: '③ 注入指令' },
+    { key: 'gen', label: '④ 对面生成' },
+    { key: 'finish', label: '⑤ 验收落盘' },
+  ];
+  let idx = 0;
+  if (status === 'DONE') idx = 5;
+  else if (status === 'FAILED') idx = -1;
+  else if (stage === 'starting' || stage === 'spawning') idx = 0;
+  else if (stage === 'connecting' || stage === 'new_chat' || stage === 'continue_chat' || stage === 'switch_model' || stage === 'model_verified' || stage === 'fallback') idx = 1;
+  else if (stage === 'injecting') idx = 2;
+  else if (stage === 'generating') idx = 3;
+  else if (stage === 'gate') idx = 4;
+  else idx = 3;
+
+  return '<div class="stepper">' + steps.map((s, i) => {
+    let cls = '';
+    if (status === 'DONE') cls = 'done';
+    else if (status === 'FAILED') cls = i === 4 ? 'failed' : 'done';
+    else if (i < idx) cls = 'done';
+    else if (i === idx) cls = 'active';
+    return `<span class="st-node ${cls}">${s.label}</span>` + (i < steps.length - 1 ? '<span class="st-arrow">→</span>' : '');
+  }).join('') + '</div>';
+}
+
+async function openTaskModal(taskId) {
+  const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`).then(r => r.json());
+  if (!res.ok) return alert('无法读取任务详情: ' + (res.error || 'unknown'));
+  currentModalDetail = res;
+  const m = res.meta || {};
+  document.getElementById('tmTitle').textContent = `任务详情 · ${m.taskId || taskId}`;
+  document.getElementById('tmBadges').innerHTML = `
+    <span class="badge ${m.status === 'DONE' ? 'b-green' : m.status === 'RUNNING' ? 'b-blue' : 'b-red'}">${esc(m.status)}</span>
+    ${m.activeModel ? `<span class="badge b-gray">${esc(String(m.activeModel).replace(/\s+/g,' '))}</span>` : ''}
+    ${m.projectName ? `<span class="badge b-purple">项目组: ${esc(m.projectName)}</span>` : ''}
+  `;
+  document.getElementById('tmMeta').innerHTML = [
+    `执行节点: <b>${esc(m.workerLabel || m.workerId)}</b> (<code>${esc(m.workerId)}</code>)`,
+    `对话模式: <code>${esc(m.sessionMode)}</code>`,
+    `耗时: <b>${m.elapsedMs ? (m.elapsedMs / 1000).toFixed(1) + 's' : '进行中'}</b>`,
+    `创建时间: ${fmtTime(m.createdAt)}`,
+    res.receiptPath ? `回执文件: <code>${esc(res.receiptPath)}</code>` : '',
+  ].filter(Boolean).join(' · ');
+
+  document.getElementById('tmPrompt').textContent = res.prompt || '(无指令内容)';
+  document.getElementById('tmReply').textContent = res.reply || (m.status === 'RUNNING' ? '(对面正在生成中...)' : '(空输出)');
+
+  const extras = [];
+  if (m.error) extras.push('错误信息:\n' + m.error);
+  if (m.fallbackHistory?.length) extras.push('自动降级记录:\n' + JSON.stringify(m.fallbackHistory, null, 2));
+  if (m.gateReport) extras.push('验收卡口结果:\n' + JSON.stringify(m.gateReport, null, 2));
+  const extraWrap = document.getElementById('tmExtraWrap');
+  if (extras.length) {
+    extraWrap.style.display = 'block';
+    document.getElementById('tmExtra').textContent = extras.join('\n\n');
+  } else {
+    extraWrap.style.display = 'none';
+  }
+  document.getElementById('taskModal').classList.add('open');
+}
+function closeTaskModal() {
+  document.getElementById('taskModal').classList.remove('open');
+}
+function copyModalField(field) {
+  if (!currentModalDetail) return;
+  navigator.clipboard.writeText(currentModalDetail[field] || '');
+  alert(field === 'prompt' ? '已复制完整任务指令！' : '已复制对面完整输出！');
+}
+
+async function fetchDoubaoProjects() {
+  try {
+    const r = await fetch('/api/workers/doubao_desktop/projects');
+    const d = await r.json();
+    if (d.ok && Array.isArray(d.projects)) doubaoProjects = d.projects.map(p => p.name);
+  } catch {}
+}
+
+function renderLiveBoard() {
+  const qBox = document.getElementById('liveQueuesBox');
+  const queues = Array.from(liveQueuesMap.values()).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '')).slice(0, 4);
+  qBox.innerHTML = queues.map(q => {
+    const isRun = q.status === 'RUNNING';
+    const isPaused = q.status === 'PAUSED';
+    const isWait = q.status === 'WAITING_APPROVAL';
+    const doneCnt = (q.steps || []).filter(s => s.status === 'DONE').length;
+    let controls = '';
+    if (isWait) {
+      controls = `<button class="success" onclick="queueAction('${q.queueId}','approve')">✅ 审批通过并继续</button> <button class="danger" onclick="queueAction('${q.queueId}','reject')">❌ 驳回终止</button>`;
+    } else if (isRun) {
+      controls = `<button class="warn" onclick="queueAction('${q.queueId}','pause')">暂停</button> <button class="danger" onclick="queueAction('${q.queueId}','reject')">终止</button>`;
+    } else if (isPaused) {
+      controls = `<button class="primary" onclick="queueAction('${q.queueId}','resume')">继续执行</button>`;
+    }
+    const pills = (q.steps || []).map(st => {
+      const icon = st.status === 'DONE' ? '✅' : st.status === 'RUNNING' ? '⏳' : st.status === 'WAITING_APPROVAL' ? '🛑' : st.status === 'FAILED' ? '❌' : '⏸';
+      return `<div class="step-pill ${st.status}" style="cursor:pointer;" onclick="openTaskModal('${esc(st.taskId)}')" title="点击查看此步指令与输出">${icon} #${st.index + 1} ${esc(st.workerId)}${st.projectName ? '/' + esc(st.projectName) : ''}</div>`;
+    }).join('');
+    return `
+      <div class="queue-box ${isWait ? 'waiting' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <div>
+            <b>${esc(q.title)}</b>
+            <span style="color:var(--muted);font-size:11px;margin-left:4px;">(${doneCnt}/${q.total} 步完成)</span>
+            <span class="badge ${isWait ? 'b-yellow' : isRun ? 'b-blue' : q.status === 'DONE' ? 'b-green' : 'b-red'}">${q.status}</span>
+          </div>
+          <div>${controls}</div>
+        </div>
+        <div class="steps-row">${pills}</div>
+      </div>
+    `;
+  }).join('');
+
+  const tBox = document.getElementById('liveTasksBox');
+  const tasks = Array.from(liveTasksMap.values()).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '')).slice(0, 4);
+  const runningCount = tasks.filter(t => t.status === 'RUNNING').length;
+  const badge = document.getElementById('activeCountBadge');
+  badge.className = 'badge ' + (runningCount > 0 ? 'b-blue' : 'b-gray');
+  badge.innerHTML = runningCount > 0 ? `<span class="dot pulse"></span>${runningCount} 个任务运行中` : '空闲中';
+
+  if (!tasks.length) {
+    tBox.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:14px 0;text-align:center;">当前没有运行中的任务。下方「已派发任务追踪台账」可直接查看每一笔任务的派发内容、对面输出与最终进度。</div>';
+  } else {
+    tBox.innerHTML = tasks.map(t => {
+      const isRun = t.status === 'RUNNING';
+      const elapsedSec = isRun && t.startedAt ? ((Date.now() - new Date(t.startedAt).getTime()) / 1000).toFixed(1) + 's' : (t.elapsedMs ? (t.elapsedMs / 1000).toFixed(1) + 's' : '');
+      return `
+        <div class="live-task-card ${isRun ? '' : (t.status === 'DONE' ? 'done' : 'failed')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div>
+              <b>${esc(t.workerLabel || t.workerId)}</b>
+              <span style="color:var(--muted);font-size:11px;margin-left:5px;">${esc(t.taskId)} · ${t.sessionMode === 'new' ? '新对话' : '续聊'}${t.projectName ? ' · 项目组:' + esc(t.projectName) : ''}</span>
+              ${t.activeModel ? `<span class="badge b-gray" style="margin-left:5px;">${esc(t.activeModel.replace(/\s+/g, ' '))}</span>` : ''}
+            </div>
+            <div class="row" style="margin:0;">
+              <span class="badge ${isRun ? 'b-blue' : t.status === 'DONE' ? 'b-green' : 'b-red'}">${isRun ? '<span class="dot pulse"></span>' : ''}${esc(t.stageMessage || t.status)}</span>
+              ${elapsedSec ? `<span style="font-size:11px;color:var(--muted);">${elapsedSec}</span>` : ''}
+              <button onclick="openTaskModal('${esc(t.taskId)}')">完整详情</button>
+            </div>
+          </div>
+          ${renderStageStepper(t.stage, t.status)}
+          <div class="io-split">
+            <div class="io-box prompt-box">
+              <div class="io-label"><span>📤 我派的任务内容</span><span>${(t.prompt || t.promptPreview || '').length} 字</span></div>
+              <div class="io-content">${esc(t.prompt || t.promptPreview || '(无内容)')}</div>
+            </div>
+            <div class="io-box reply-box">
+              <div class="io-label"><span>📥 对面实时输出</span><span>${t.charCount || (t.partialText || '').length} 字</span></div>
+              <div class="io-content">${esc(t.partialText || (isRun ? '等待对面开始输出...' : '(空输出)'))}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  if (statusData) renderWorkers();
+}
+
+function renderTaskLedger() {
+  if (!statusData) return;
+  const fWorker = document.getElementById('ledgerFilterWorker').value;
+  const fStatus = document.getElementById('ledgerFilterStatus').value;
+  const list = (statusData.recentTasks || []).filter(t => {
+    if (fWorker && t.workerId !== fWorker) return false;
+    if (fStatus && t.status !== fStatus) return false;
+    return true;
+  });
+
+  const box = document.getElementById('taskLedgerList');
+  if (!list.length) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0;">暂无符合条件的任务记录</div>';
+    return;
+  }
+
+  box.innerHTML = list.map(t => {
+    const live = liveTasksMap.get(t.taskId);
+    const curStage = live?.stage || (t.status === 'DONE' ? 'done' : t.status === 'FAILED' ? 'failed' : 'generating');
+    const stageMsg = live?.stageMessage || (t.status === 'DONE' ? '已完成并落盘' : t.status === 'FAILED' ? (t.error || '执行失败').slice(0, 80) : '执行中...');
+    const replyText = live?.partialText || t.replyPreview || (t.status === 'FAILED' ? ('[报错] ' + (t.error || '')) : '(无输出)');
+    return `
+      <div class="ledger-card ${esc(t.status)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <b>${esc(t.workerLabel || t.workerId)}</b>
+            <code style="margin-left:6px;color:var(--muted);">${esc(t.taskId)}</code>
+            <span style="font-size:11px;color:var(--muted);margin-left:6px;">${fmtTime(t.createdAt)} · ${t.sessionMode === 'new' ? '新对话' : '续聊'}</span>
+            ${t.projectName ? `<span class="badge b-purple" style="margin-left:5px;">项目组: ${esc(t.projectName)}</span>` : ''}
+            ${t.activeModel ? `<span class="badge b-gray" style="margin-left:5px;">${esc(String(t.activeModel).replace(/\s+/g,' '))}</span>` : ''}
+            ${t.fallbackHistory?.length ? `<span class="badge b-yellow" style="margin-left:5px;">已自动降级</span>` : ''}
+          </div>
+          <div class="row" style="margin:0;">
+            <span class="badge ${t.status === 'DONE' ? 'b-green' : t.status === 'RUNNING' ? 'b-blue' : 'b-red'}">${esc(t.status)} · ${esc(stageMsg)}</span>
+            ${t.elapsedMs ? `<span style="font-size:11px;color:var(--muted);">${(t.elapsedMs/1000).toFixed(1)}s</span>` : ''}
+            <button class="primary" onclick="openTaskModal('${esc(t.taskId)}')">查看完整内容</button>
+          </div>
+        </div>
+        ${renderStageStepper(curStage, t.status)}
+        <div class="io-split">
+          <div class="io-box prompt-box">
+            <div class="io-label"><span>📤 派发的任务内容</span><span>共 ${t.promptLength || 0} 字</span></div>
+            <div class="io-content">${esc(t.promptPreview || '(未记录指令)')}${t.promptLength > 320 ? '\n... (点击「查看完整内容」阅读全部)' : ''}</div>
+          </div>
+          <div class="io-box reply-box">
+            <div class="io-label"><span>📥 对面的输出内容</span><span>共 ${t.replyLength || 0} 字</span></div>
+            <div class="io-content">${esc(replyText)}${t.replyLength > 500 ? '\n... (点击「查看完整内容」阅读全部)' : ''}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderEvents() {
+  document.getElementById('eventFeed').innerHTML = eventsList.map(ev => `
+    <div class="ev-line">
+      <span class="ev-ts">${fmtTime(ev.ts)}</span>
+      <span class="ev-src">[${esc(ev.source)}]</span>
+      <span class="ev-${ev.level || 'info'}">${esc(ev.message)}</span>
+    </div>
+  `).join('');
+}
+
+async function saveWorkerCfg(workerId, patch) {
+  await fetch(`/api/workers/${encodeURIComponent(workerId)}/config`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+  });
+  await refreshStatus();
+}
+
+function renderWorkers() {
+  if (!statusData) return;
+  const busyWorkers = new Set(Array.from(liveTasksMap.values()).filter(t => t.status === 'RUNNING').map(t => t.workerId));
+  const grid = document.getElementById('workersGrid');
+  grid.innerHTML = '';
+  const dSel = document.getElementById('dispatchWorker');
+  const kSel = document.getElementById('kbWorker');
+  const fSel = document.getElementById('ledgerFilterWorker');
+  const prevD = dSel.value, prevK = kSel.value, prevF = fSel.value;
+  dSel.innerHTML = ''; kSel.innerHTML = '';
+  fSel.innerHTML = '<option value="">全部节点</option>';
+
+  for (const [id, w] of Object.entries(statusData.workers)) {
+    const busy = busyWorkers.has(id);
+    const canLaunch = w.driver === 'cdp_desktop' && w.state !== 'ready';
+    const modelHtml = (w.availableModels?.length > 1)
+      ? `<div class="cfg-row"><label>模型:</label><select onchange="saveWorkerCfg('${id}',{defaultModel:this.value})">${w.availableModels.map(m => `<option value="${esc(m)}" ${m === w.defaultModel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>` : '';
+    const effortHtml = (w.availableEfforts?.length)
+      ? `<div class="cfg-row"><label>档位:</label><select onchange="saveWorkerCfg('${id}',{defaultEffort:this.value})">${w.availableEfforts.map(e => `<option value="${esc(e)}" ${e === w.defaultEffort ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>` : '';
+    const projOpts = [...new Set([...(doubaoProjects || []), w.defaultProject || '主对话', '主对话'].filter(Boolean))];
+    const projHtml = w.supportsProjects
+      ? `<div class="cfg-row"><label>项目组:</label><select onchange="saveWorkerCfg('${id}',{defaultProject:this.value})">${projOpts.map(p => `<option value="${esc(p)}" ${p === w.defaultProject ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>` : '';
+
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.style.marginBottom = '0';
+    div.innerHTML = `
+      <h3><span>${esc(w.label)}</span>${stateBadge(w.state, busy)}</h3>
+      <div class="meta">ID: <code>${esc(id)}</code>${w.cdpPort ? ` · CDP <code>:${w.cdpPort}</code>` : ''}</div>
+      ${modelHtml}${effortHtml}${projHtml}
+      <div style="margin-top:8px;">
+        ${canLaunch ? `<button class="primary" onclick="launchWorker('${id}',this)">${w.state === 'running_no_cdp' ? '带CDP重启' : '启动连接'}</button>` : ''}
+      </div>
+    `;
+    grid.appendChild(div);
+
+    const opt1 = document.createElement('option'); opt1.value = id; opt1.textContent = `${w.label} (${w.state})`; dSel.appendChild(opt1);
+    const opt2 = document.createElement('option'); opt2.value = id; opt2.textContent = w.label; kSel.appendChild(opt2);
+    const opt3 = document.createElement('option'); opt3.value = id; opt3.textContent = w.label; fSel.appendChild(opt3);
+  }
+  if (prevD) dSel.value = prevD;
+  if (prevK) kSel.value = prevK; else if (statusData.workers.claude_cli) kSel.value = 'claude_cli';
+  if (prevF) fSel.value = prevF;
+  syncDispatchOptions();
+}
+
+function syncDispatchOptions() {
+  if (!statusData) return;
+  const w = statusData.workers[document.getElementById('dispatchWorker').value];
+  if (!w) return;
+  const mSel = document.getElementById('dispatchModel');
+  mSel.style.display = w.availableModels?.length ? '' : 'none';
+  mSel.innerHTML = (w.availableModels || []).map(m => `<option value="${esc(m)}" ${m === w.defaultModel ? 'selected' : ''}>模型: ${esc(m)}</option>`).join('');
+  const eSel = document.getElementById('dispatchEffort');
+  eSel.style.display = w.availableEfforts?.length ? '' : 'none';
+  eSel.innerHTML = (w.availableEfforts || []).map(e => `<option value="${esc(e)}" ${e === w.defaultEffort ? 'selected' : ''}>档位: ${esc(e)}</option>`).join('');
+  const pSel = document.getElementById('dispatchProject');
+  pSel.style.display = w.supportsProjects ? '' : 'none';
+  if (w.supportsProjects) {
+    const projOpts = [...new Set([...(doubaoProjects || []), w.defaultProject || '主对话', '主对话'].filter(Boolean))];
+    pSel.innerHTML = projOpts.map(p => `<option value="${esc(p)}" ${p === w.defaultProject ? 'selected' : ''}>项目组: ${esc(p)}</option>`).join('');
+  }
+}
+
+// --- Pipeline Builder ---
+function renderPipelineSteps() {
+  const box = document.getElementById('pipelineStepsBox');
+  const workerOpts = statusData ? Object.entries(statusData.workers) : [];
+  box.innerHTML = pipelineSteps.map((st, idx) => `
+    <div class="step-editor">
+      <div class="row" style="justify-content:space-between;">
+        <b>步骤 #${idx + 1}</b>
+        <div class="row" style="margin:0;">
+          <select onchange="pipelineSteps[${idx}].workerId=this.value">
+            ${workerOpts.map(([id, w]) => `<option value="${id}" ${id === st.workerId ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}
+          </select>
+          <select onchange="pipelineSteps[${idx}].sessionMode=this.value">
+            <option value="new" ${st.sessionMode === 'new' ? 'selected' : ''}>新对话</option>
+            <option value="continue" ${st.sessionMode === 'continue' ? 'selected' : ''}>续聊</option>
+          </select>
+          <input type="text" placeholder="豆包项目组(可选)" value="${esc(st.projectName || '')}" onchange="pipelineSteps[${idx}].projectName=this.value" style="width:120px;" />
+          <label style="font-size:11px;"><input type="checkbox" ${st.requireApproval ? 'checked' : ''} onchange="pipelineSteps[${idx}].requireApproval=this.checked" /> 需人工审批</label>
+          <button class="danger" onclick="pipelineSteps.splice(${idx},1);renderPipelineSteps()">删</button>
+        </div>
+      </div>
+      <textarea onchange="pipelineSteps[${idx}].prompt=this.value" placeholder="支持 {{step1.reply}} 或 {{prev.reply}} 引用上一步输出...">${esc(st.prompt || '')}</textarea>
+      <div class="row" style="margin-top:6px;margin-bottom:0;">
+        <input type="text" placeholder="验收关键字(可选, |分隔)" value="${esc(st.expectContains || '')}" onchange="pipelineSteps[${idx}].expectContains=this.value" style="flex:1;" />
+        <input type="text" placeholder="本地校验命令(可选, 如 npm test)" value="${esc(st.verifyCmd || '')}" onchange="pipelineSteps[${idx}].verifyCmd=this.value" style="flex:1;" />
+      </div>
+    </div>
+  `).join('');
+}
+
+function addPipelineStep() {
+  pipelineSteps.push({ workerId: 'claude_cli', sessionMode: 'new', projectName: '', prompt: '继续处理：\n{{prev.reply}}', expectContains: '', verifyCmd: '', requireApproval: false });
+  renderPipelineSteps();
+}
+
+function buildQueueItemsFromEditor() {
+  return pipelineSteps.map(st => ({
+    workerId: st.workerId,
+    sessionMode: st.sessionMode,
+    projectName: st.projectName || undefined,
+    prompt: st.prompt,
+    requireApproval: Boolean(st.requireApproval),
+    gate: (st.expectContains || st.verifyCmd) ? {
+      expectContains: st.expectContains || undefined,
+      verifyCmd: st.verifyCmd || undefined,
+      maxRetries: 1,
+    } : undefined,
+  }));
+}
+
+async function runPipelineNow() {
+  const title = document.getElementById('plTitle').value.trim() || '自定义流水线';
+  const delayMs = Number(document.getElementById('plDelay').value || 2000);
+  const items = buildQueueItemsFromEditor();
+  if (!items.length) return alert('请至少添加一个步骤');
+  const r = await fetch('/api/queue/start', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, delayMs, items }),
+  }).then(x => x.json());
+  if (r.ok) {
+    alert(`已启动后台队列 ${r.queueId}，切换到「任务实况追踪」页即可实时观看进度与输出！`);
+  } else alert('启动失败: ' + r.error);
+}
+
+async function saveCurrentTemplate() {
+  const title = document.getElementById('plTitle').value.trim() || '流水线模板';
+  const delayMs = Number(document.getElementById('plDelay').value || 2000);
+  const items = buildQueueItemsFromEditor();
+  await fetch('/api/templates', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, delayMs, items }),
+  });
+  await refreshTemplatesAndSchedules();
+}
+
+async function refreshTemplatesAndSchedules() {
+  const [tr, sr] = await Promise.all([fetch('/api/templates').then(r => r.json()), fetch('/api/schedules').then(r => r.json())]);
+  templatesData = tr.templates || [];
+  schedulesData = sr.schedules || [];
+
+  const tList = document.getElementById('templatesList');
+  const schSel = document.getElementById('schTemplate');
+  schSel.innerHTML = templatesData.map(t => `<option value="${t.id}">${esc(t.title)} (${t.items.length}步)</option>`).join('') || '<option value="">先保存模板</option>';
+
+  tList.innerHTML = templatesData.length ? templatesData.map(t => `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:7px 0;">
+      <div><b>${esc(t.title)}</b> <span class="badge b-gray">${t.items.length} 步</span></div>
+      <div class="row" style="margin:0;">
+        <button onclick="loadTemplate('${t.id}')">载入编辑</button>
+        <button class="primary" onclick="runTemplate('${t.id}')">运行</button>
+        <button class="danger" onclick="delTemplate('${t.id}')">删</button>
+      </div>
+    </div>
+  `).join('') : '暂无模板，在左侧编排后点「保存为可复用模板」。';
+
+  const sList = document.getElementById('schedulesList');
+  sList.innerHTML = schedulesData.length ? schedulesData.map(s => `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:7px 0;">
+      <div>
+        <b>${esc(s.name)}</b> · <span class="badge b-purple">${s.mode === 'daily' ? '每天 ' + s.timeOfDay : '每 ' + s.intervalMinutes + ' 分钟'}</span>
+        ${s.lastRunAt ? `<span style="color:var(--muted);margin-left:6px;">上次: ${fmtTime(s.lastRunAt)}</span>` : ''}
+      </div>
+      <div class="row" style="margin:0;">
+        <button class="primary" onclick="runScheduleNow('${s.id}')">立即触发</button>
+        <button class="danger" onclick="delSchedule('${s.id}')">删</button>
+      </div>
+    </div>
+  `).join('') : '暂无定时任务。';
+}
+
+function loadTemplate(id) {
+  const t = templatesData.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('plTitle').value = t.title;
+  document.getElementById('plDelay').value = t.delayMs || 2000;
+  pipelineSteps = (t.items || []).map(it => ({
+    workerId: it.workerId || 'claude_cli',
+    sessionMode: it.sessionMode || 'new',
+    projectName: it.projectName || '',
+    prompt: it.prompt || '',
+    expectContains: it.gate?.expectContains || '',
+    verifyCmd: it.gate?.verifyCmd || '',
+    requireApproval: Boolean(it.requireApproval),
+  }));
+  renderPipelineSteps();
+}
+async function runTemplate(id) {
+  const t = templatesData.find(x => x.id === id);
+  if (!t) return;
+  await fetch('/api/queue/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: t.title, delayMs: t.delayMs, items: t.items }) });
+  alert('模板已启动后台执行！');
+}
+async function delTemplate(id) { await fetch(`/api/templates/${id}`, { method: 'DELETE' }); await refreshTemplatesAndSchedules(); }
+function toggleSchMode() {
+  const m = document.getElementById('schMode').value;
+  document.getElementById('schTime').style.display = m === 'daily' ? '' : 'none';
+  document.getElementById('schInterval').style.display = m === 'interval' ? '' : 'none';
+}
+async function createSchedule() {
+  const templateId = document.getElementById('schTemplate').value;
+  if (!templateId) return alert('请先保存至少一个流水线模板');
+  await fetch('/api/schedules', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: document.getElementById('schName').value.trim() || '定时流',
+      templateId,
+      mode: document.getElementById('schMode').value,
+      timeOfDay: document.getElementById('schTime').value,
+      intervalMinutes: Number(document.getElementById('schInterval').value || 60),
+    }),
+  });
+  await refreshTemplatesAndSchedules();
+}
+async function runScheduleNow(id) { await fetch(`/api/schedules/${id}/run`, { method: 'POST' }); await refreshTemplatesAndSchedules(); alert('已立即触发定时任务！'); }
+async function delSchedule(id) { await fetch(`/api/schedules/${id}`, { method: 'DELETE' }); await refreshTemplatesAndSchedules(); }
+
+// --- Worktree Kanban ---
+async function refreshKanban() {
+  const d = await fetch('/api/kanban').then(r => r.json());
+  kanbanData = d.cards || [];
+  const cols = { todo: [], in_progress: [], review: [], done: [] };
+  kanbanData.forEach(c => (cols[c.status] || cols.todo).push(c));
+  for (const [col, list] of Object.entries(cols)) {
+    document.getElementById('cnt-' + col).textContent = list.length;
+    document.getElementById('col-' + col).innerHTML = list.map(c => `
+      <div class="k-card">
+        <div class="k-card-title">${esc(c.title)}</div>
+        <div class="meta">
+          节点: <code>${esc(c.workerId)}</code><br/>
+          ${c.worktreePath ? `目录: <code>${esc(c.worktreePath)}</code><br/>` : ''}
+          ${c.verifyCmd ? `卡口: <code>${esc(c.verifyCmd)}</code>` : ''}
+        </div>
+        ${c.lastError ? `<div style="color:var(--red);margin-bottom:6px;">${esc(c.lastError.slice(0, 120))}</div>` : ''}
+        <div class="row" style="margin:0;">
+          ${col === 'todo' ? `<button class="primary" onclick="dispatchCard('${c.id}')">派发执行</button>` : ''}
+          ${c.lastTaskId ? `<button onclick="openTaskModal('${esc(c.lastTaskId)}')">看输出</button>` : ''}
+          ${c.worktreePath ? `<button onclick="inspectCardGit('${c.id}')">Git 验货</button>` : ''}
+          ${col === 'review' ? `<button class="success" onclick="moveCard('${c.id}','done')">通过归档</button>` : ''}
+          ${col !== 'todo' && col !== 'done' ? `<button onclick="moveCard('${c.id}','todo')">退回待办</button>` : ''}
+          <button class="danger" onclick="delCard('${c.id}')">删</button>
+        </div>
+      </div>
+    `).join('') || '<div style="color:var(--muted);font-size:12px;">空</div>';
+  }
+}
+
+async function addKanbanCard() {
+  const title = document.getElementById('kbTitle').value.trim();
+  const prompt = document.getElementById('kbPrompt').value.trim();
+  if (!title || !prompt) return alert('请填写任务标题和提示词');
+  await fetch('/api/kanban', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title,
+      workerId: document.getElementById('kbWorker').value,
+      worktreePath: document.getElementById('kbWorktree').value.trim(),
+      verifyCmd: document.getElementById('kbVerify').value.trim(),
+      prompt,
+    }),
+  });
+  document.getElementById('kbTitle').value = '';
+  document.getElementById('kbPrompt').value = '';
+  await refreshKanban();
+}
+async function dispatchCard(id) { await fetch(`/api/kanban/${id}/dispatch`, { method: 'POST' }); await refreshKanban(); }
+async function moveCard(id, status) { await fetch(`/api/kanban/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }); await refreshKanban(); }
+async function delCard(id) { await fetch(`/api/kanban/${id}`, { method: 'DELETE' }); await refreshKanban(); }
+async function inspectCardGit(id) {
+  const r = await fetch(`/api/kanban/${id}/git`).then(x => x.json());
+  const box = document.getElementById('gitInspectCard');
+  box.style.display = 'block';
+  document.getElementById('gitInspectTitle').textContent = `Worktree Git 验货 · ${r.worktreePath || ''}`;
+  const g = r.git || {};
+  document.getElementById('gitInspectBody').textContent = [
+    `Exists: ${g.exists} | IsGit: ${g.isGit} | Branch: ${g.branch || '(detached/none)'} | Dirty Files: ${g.dirtyCount}`,
+    g.junctionWarning ? '⚠️ 警告: 检测到 node_modules 为符号链接/Junction，请保持独立依赖隔离！' : '✅ node_modules 隔离检查正常',
+    '\n--- git status --short ---',
+    g.statusShort || '(clean)',
+    '\n--- git diff --stat ---',
+    g.diffStat || '(no diff)',
+  ].join('\n');
+}
+
+// --- Fallback & System ---
+function renderFallbacks() {
+  if (!statusData) return;
+  const tbody = document.getElementById('fallbackBody');
+  const chains = statusData.fallbackChains || {};
+  const ids = Object.keys(statusData.workers).filter(id => id !== 'gemini_main');
+  tbody.innerHTML = ids.map(id => `
+    <tr>
+      <td><code>${esc(id)}</code></td>
+      <td><input type="text" id="fb-${id}" value="${esc((chains[id] || []).join(', '))}" style="width:100%;" /></td>
+      <td><button onclick="saveFallback('${id}')">保存</button></td>
+    </tr>
+  `).join('');
+}
+async function saveFallback(workerId) {
+  const raw = document.getElementById('fb-' + workerId).value;
+  const chain = raw.split(',').map(s => s.trim()).filter(Boolean);
+  await fetch('/api/config/fallbacks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workerId, chain }) });
+  await refreshStatus();
+}
+function copyMcpSnippet() {
+  navigator.clipboard.writeText(document.getElementById('mcpSnippetBox').textContent);
+  alert('已复制 MCP 配置 JSON！');
+}
+
+async function refreshStatus() {
+  const [res] = await Promise.all([fetch('/api/status'), fetchDoubaoProjects()]);
+  statusData = await res.json();
+
+  const ms = document.getElementById('masterStatus');
+  ms.className = 'badge ' + (statusData.masterHubOnline ? 'b-green' : 'b-red');
+  ms.textContent = statusData.masterHubOnline ? 'Master Hub 在线 (:28790)' : 'Master Hub 离线';
+
+  renderWorkers();
+  renderTaskLedger();
+  renderPipelineSteps();
+  renderFallbacks();
+
+  const tbody = document.getElementById('rolesBody');
+  tbody.innerHTML = '';
+  for (const [role, info] of Object.entries(statusData.roles)) {
+    const cur = statusData.roleBindings[role] || '';
+    const opts = Object.entries(statusData.workers).map(([wid, w]) => `<option value="${wid}" ${wid === cur ? 'selected' : ''}>${esc(w.label)}</option>`).join('');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><code>${esc(role)}</code></td><td style="color:var(--muted)">${esc(info.label)}</td><td><select onchange="updateRole('${role}',this.value)">${opts}</select></td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([refreshStatus(), refreshTemplatesAndSchedules(), refreshKanban()]);
+}
+
+function connectSSE() {
+  const sseEl = document.getElementById('sseStatus');
+  const es = new EventSource('/api/events');
+  es.onopen = () => { sseEl.className = 'badge b-green'; sseEl.innerHTML = '<span class="dot pulse"></span>实时流已连接'; };
+  es.onerror = () => { sseEl.className = 'badge b-yellow'; sseEl.innerHTML = '<span class="dot"></span>重连中...'; };
+  es.addEventListener('snapshot', e => {
+    const snap = JSON.parse(e.data);
+    liveTasksMap.clear(); (snap.liveTasks || []).forEach(t => liveTasksMap.set(t.taskId, t));
+    liveQueuesMap.clear(); (snap.liveQueues || []).forEach(q => liveQueuesMap.set(q.queueId, q));
+    eventsList = snap.recentEvents || [];
+    renderLiveBoard(); renderTaskLedger(); renderEvents();
+  });
+  es.addEventListener('task', e => {
+    const t = JSON.parse(e.data); liveTasksMap.set(t.taskId, t); renderLiveBoard(); renderTaskLedger();
+    if (t.status === 'DONE' || t.status === 'FAILED') { refreshStatus(); refreshKanban(); }
+  });
+  es.addEventListener('queue', e => { const q = JSON.parse(e.data); liveQueuesMap.set(q.queueId, q); renderLiveBoard(); });
+  es.addEventListener('log', e => { eventsList.unshift(JSON.parse(e.data)); if (eventsList.length > 80) eventsList.length = 80; renderEvents(); });
+}
+
+async function queueAction(qid, action) { await fetch(`/api/queue/${encodeURIComponent(qid)}/${action}`, { method: 'POST' }); }
+async function launchWorker(id, btn) { btn.disabled = true; btn.textContent = '连接中...'; try { await fetch(`/api/workers/${encodeURIComponent(id)}/launch`, { method: 'POST' }); } finally { await refreshStatus(); } }
+async function updateRole(role, workerId) { await fetch('/api/roles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, workerId }) }); await refreshStatus(); }
+async function runProbe() { const b = document.getElementById('btnProbe'); b.disabled = true; try { const d = await fetch('/api/probe', { method: 'POST' }).then(r => r.json()); document.getElementById('dispatchOutput').textContent = d.output || d.error; } finally { b.disabled = false; } }
+
+async function sendTestTask() {
+  const workerId = document.getElementById('dispatchWorker').value;
+  const sessionMode = document.getElementById('sessionMode').value;
+  const model = document.getElementById('dispatchModel').style.display !== 'none' ? document.getElementById('dispatchModel').value : '';
+  const effort = document.getElementById('dispatchEffort').style.display !== 'none' ? document.getElementById('dispatchEffort').value : '';
+  const projectName = document.getElementById('dispatchProject').style.display !== 'none' ? document.getElementById('dispatchProject').value : '';
+  const prompt = document.getElementById('dispatchPrompt').value.trim();
+  if (!prompt) return alert('请输入指令');
+  const btn = document.getElementById('btnSend'); btn.disabled = true; btn.textContent = '执行中...';
+  try {
+    const data = await fetch('/api/dispatch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workerId, sessionMode, model, effort, projectName, prompt }),
+    }).then(r => r.json());
+    document.getElementById('dispatchOutput').textContent = data.ok
+      ? `✅ 完成 (${(data.meta.elapsedMs/1000).toFixed(1)}s) | 实际执行: ${data.meta.workerId}\n\n${data.reply}`
+      : `❌ 失败: ${data.error || JSON.stringify(data)}`;
+  } finally { btn.disabled = false; btn.textContent = '派发任务'; await refreshStatus(); }
+}
+
+setInterval(() => { if (Array.from(liveTasksMap.values()).some(t => t.status === 'RUNNING')) renderLiveBoard(); }, 1000);
+setInterval(refreshStatus, 20000);
+
+refreshAll();
+connectSSE();
+</script>
+</body>
+</html>

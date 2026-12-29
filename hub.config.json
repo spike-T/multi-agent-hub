@@ -1,0 +1,127 @@
+{
+  "panelPort": 18900,
+  "geminiMasterHubHealthUrl": "",
+
+  "_说明": "改下面每个 worker 的 exePath / command 为你机器上的实际路径。secret 之外的字段都可以在面板里改，或直接重启服务生效。",
+
+  "roleBindings": {
+    "architect": "codex_cli",
+    "debate_partner": "claude_cli",
+    "coder": "doubao_desktop",
+    "reviewer": "workbuddy",
+    "fast_worker": "doubao_desktop",
+    "office_ops": "workbuddy"
+  },
+  "roles": {
+    "architect": {
+      "label": "架构统筹 / 拆单分发",
+      "permissions": ["read_repo", "write_roadmap", "dispatch"]
+    },
+    "debate_partner": {
+      "label": "技术路线辩论 / 工程评审",
+      "permissions": ["read_repo", "write_review"]
+    },
+    "coder": {
+      "label": "核心编码实现",
+      "permissions": ["read_repo", "write_worktree", "run_tests"]
+    },
+    "reviewer": {
+      "label": "IDE 工程协同 / 独立审查",
+      "permissions": ["read_repo", "write_review"]
+    },
+    "fast_worker": {
+      "label": "高频串行执行 / 快思考节点",
+      "permissions": ["stateless_compute", "write_receipt"]
+    },
+    "office_ops": {
+      "label": "办公文档 / PPT / 表格交付",
+      "permissions": ["write_deliverables", "write_receipt"]
+    }
+  },
+  "workers": {
+    "doubao_desktop": {
+      "label": "豆包桌面端 (CDP)",
+      "driver": "cdp_desktop",
+      "processName": "Doubao",
+      "exePath": "C:\\Users\\<你的用户名>\\AppData\\Local\\Doubao\\Application\\app\\Doubao.exe",
+      "cdpPort": 9231,
+      "pageUrlIncludes": "doubao-chat/chat",
+      "supportsProjects": false,
+      "defaultProject": "主对话",
+      "targetModelKeyword": "",
+      "availableModels": ["(保持当前模型)", "自动"],
+      "defaultModel": "(保持当前模型)",
+      "selectors": {
+        "input": "div[contenteditable=\"true\"]",
+        "newChat": "[data-testid=\"create_conversation_button\"], button[aria-label=\"新对话\"]",
+        "modelTrigger": "[data-testid=\"chat_input_action_model\"]",
+        "sendButton": "[data-testid=\"chat_input_send_button\"], button[aria-label=\"发送\"]",
+        "stopButton": "[data-testid=\"chat_input_stop_button\"], button[aria-label*=\"停止\"]",
+        "messageItems": "[data-testid=\"receive_message\"], [data-testid=\"message_text_content\"], [class*=\"message-block-container\"]"
+      }
+    },
+    "workbuddy": {
+      "label": "WorkBuddy (CDP)",
+      "driver": "cdp_desktop",
+      "processName": "WorkBuddy-app",
+      "exePath": "D:\\apps\\workbuddy\\WorkBuddy-app.exe",
+      "cdpPort": 9234,
+      "pageUrlIncludes": "renderer/index.html",
+      "targetModelKeyword": "",
+      "availableModels": ["(保持当前模型)"],
+      "defaultModel": "(保持当前模型)",
+      "selectors": {
+        "input": "div[role=\"textbox\"], div[contenteditable=\"true\"]",
+        "newChat": "button[role=\"tab\"]",
+        "newChatTextMatch": "新建任务",
+        "modelTrigger": "[id*=\"popover\"][id$=\"-trigger\"]",
+        "sendButton": "button[aria-label=\"发送\"]",
+        "stopButton": "button[aria-label*=\"停止\"]",
+        "messageItems": "[class*=\"markdown\"], [class*=\"prose\"], [class*=\"message\"]"
+      }
+    },
+    "codex_cli": {
+      "label": "OpenAI Codex CLI (无头)",
+      "driver": "cli",
+      "cliKind": "codex",
+      "command": "C:\\Users\\<你的用户名>\\AppData\\Local\\OpenAI\\Codex\\bin\\codex.exe",
+      "argsTemplate": [
+        "exec",
+        "--skip-git-repo-check",
+        "--ephemeral",
+        "-c",
+        "approval_policy=\"never\"",
+        "{{prompt}}"
+      ],
+      "availableModels": ["(默认 config.toml)", "gpt-5.4"],
+      "defaultModel": "(默认 config.toml)",
+      "availableEfforts": ["low", "medium", "high"],
+      "defaultEffort": "medium"
+    },
+    "gemini_main": {
+      "label": "总控台占位 (orchestrator，仅记录调度发言，不执行)",
+      "driver": "orchestrator",
+      "availableModels": ["(占位)"],
+      "defaultModel": "(占位)"
+    },
+    "claude_cli": {
+      "label": "Claude Code CLI (无头)",
+      "driver": "cli",
+      "cliKind": "claude",
+      "command": "D:\\apps\\claude\\claude.cmd",
+      "argsTemplate": [
+        "--dangerously-skip-permissions",
+        "-p",
+        "{{prompt}}"
+      ],
+      "availableModels": ["(默认)", "sonnet", "opus", "haiku"],
+      "defaultModel": "(默认)"
+    }
+  },
+  "fallbackChains": {
+    "codex_cli": ["claude_cli", "doubao_desktop"],
+    "claude_cli": ["codex_cli", "doubao_desktop"],
+    "doubao_desktop": ["claude_cli", "workbuddy"],
+    "workbuddy": ["doubao_desktop", "claude_cli"]
+  }
+}
