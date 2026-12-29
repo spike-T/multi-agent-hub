@@ -149,4 +149,4 @@ scripts/                Codex 额度看门狗
 - 各客户端登录态、会员/套餐额度由客户端自身管理，本工具不改、不绕；额度上限仍然是各家账号的上限。
 - 桌面端驱动靠 UI 自动化 + DOM 选择器，客户端升级可能失效；请只在你自己有权限的账号/机器上使用，并自行确认不违反对应产品的使用条款。
 - 不要把 `hub.config.json` 里的本机路径、账号信息直接公开；仓库自带脱敏示例配置。
-- 许可证：**PolyForm Noncommercial License 1.0.0（不可商用）**，全文见 [`LICENSE`](LICENSE)；二次分发时须保留 LICENSE 及 `Required Notice:` 行。
+- 许可证：**PolyForm Noncommercial License 1.0.0（不可商用）**，全文见 [`LICENSE`](LICENSE)，版权与禁止商用声明见 [`NOTICE.md`](NOTICE.md)；二次分发时须一并保留两者。
