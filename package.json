@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-hub",
   "version": "1.0.0",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "CC-BY-NC-SA-4.0",
   "type": "module",
   "private": true,
   "description": "Local Multi-Agent Hub: Role -> Worker -> Driver(cdp/cli) task scheduler with serial queue, auto-fallback, verification gate, worktree kanban, cron and stdio MCP server. Zero npm dependencies.",
