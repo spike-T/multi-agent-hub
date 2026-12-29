@@ -69,6 +69,8 @@ worker 公共字段：`label`、`driver`(`cdp_desktop` / `cli` / `orchestrator`)
 | GET | `/api/tasks/:id` | 任务详情（brief / meta / receipt） |
 | POST | `/api/workers/:id/launch` | 启动并连接该客户端（CDP） |
 | POST | `/api/roles` | 热切换角色绑定 `{ role, workerId }` |
+| POST | `/api/roles/upsert` | 新增/编辑自定义角色 `{ name, label, workerId? }`（写入 `roles` 与 `roleBindings`） |
+| DELETE | `/api/roles/:name` | 删除自定义角色（同时移除绑定） |
 | GET/POST | `/api/templates`、`/api/schedules` | 流水线模板、定时任务 |
 | GET/POST/PATCH/DELETE | `/api/kanban`、`/api/kanban/:id/git`、`/api/kanban/:id/dispatch` | Worktree 看板与 git 状态检查 |
 | GET/POST | `/api/webhook/done`、`/api/webhooks/recent` | 完工回调与最近记录 |

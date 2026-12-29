@@ -218,11 +218,20 @@
 
     <div class="two-col">
       <div class="card">
-        <div class="section-title" style="margin-top:0;">角色路由表（随时热切换）</div>
+        <div class="section-title" style="margin-top:0;">
+          <span>角色路由表（可自定义：增删角色 · 改职责 · 热切换绑定节点）</span>
+          <span style="font-size:11px;color:var(--muted);">角色 ID 支持字母/数字/_/-/中文</span>
+        </div>
         <table>
-          <thead><tr><th>角色</th><th>职责</th><th>绑定节点</th></tr></thead>
+          <thead><tr><th style="width:118px;">角色 ID</th><th>职责描述</th><th style="width:190px;">绑定节点</th><th style="width:118px;">操作</th></tr></thead>
           <tbody id="rolesBody"></tbody>
         </table>
+        <div class="row" style="margin-top:10px;">
+          <input type="text" id="newRoleName" placeholder="新角色 ID（如 ui_designer）" style="width:160px;" />
+          <input type="text" id="newRoleLabel" placeholder="职责描述（如 界面设计 / 交互评审）" style="flex:1;min-width:160px;" />
+          <select id="newRoleWorker" style="width:180px;"></select>
+          <button class="primary" onclick="addRole()">+ 新增角色</button>
+        </div>
       </div>
 
       <div class="card">
@@ -976,12 +985,22 @@ async function refreshStatus() {
 
   const tbody = document.getElementById('rolesBody');
   tbody.innerHTML = '';
-  for (const [role, info] of Object.entries(statusData.roles)) {
-    const cur = statusData.roleBindings[role] || '';
-    const opts = Object.entries(statusData.workers).map(([wid, w]) => `<option value="${wid}" ${wid === cur ? 'selected' : ''}>${esc(w.label)}</option>`).join('');
+  const roleWorkerOpts = (cur) => '<option value="">(未绑定)</option>' + Object.entries(statusData.workers || {}).map(([wid, w]) => `<option value="${esc(wid)}" ${wid === cur ? 'selected' : ''}>${esc(w.label)}</option>`).join('');
+  for (const [role, info] of Object.entries(statusData.roles || {})) {
+    const cur = (statusData.roleBindings || {})[role] || '';
+    const safeLabel = esc(String(info.label || '').replace(/"/g, '&quot;'));
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><code>${esc(role)}</code></td><td style="color:var(--muted)">${esc(info.label)}</td><td><select onchange="updateRole('${role}',this.value)">${opts}</select></td>`;
+    tr.innerHTML = `<td><code>${esc(role)}</code></td>`
+      + `<td><input type="text" class="role-label-input" data-role="${esc(role)}" value="${safeLabel}" placeholder="职责描述" style="width:100%;" /></td>`
+      + `<td><select class="role-worker-select" data-role="${esc(role)}">${roleWorkerOpts(cur)}</select></td>`
+      + `<td><button class="success" onclick="saveRole('${role}', this)">保存</button> <button class="danger" onclick="deleteRole('${role}')">删除</button></td>`;
     tbody.appendChild(tr);
+  }
+  const newRoleWorker = document.getElementById('newRoleWorker');
+  if (newRoleWorker) {
+    const prevW = newRoleWorker.value;
+    newRoleWorker.innerHTML = roleWorkerOpts('');
+    if (prevW) newRoleWorker.value = prevW;
   }
 }
 
@@ -1012,6 +1031,44 @@ function connectSSE() {
 async function queueAction(qid, action) { await fetch(`/api/queue/${encodeURIComponent(qid)}/${action}`, { method: 'POST' }); }
 async function launchWorker(id, btn) { btn.disabled = true; btn.textContent = '连接中...'; try { await fetch(`/api/workers/${encodeURIComponent(id)}/launch`, { method: 'POST' }); } finally { await refreshStatus(); } }
 async function updateRole(role, workerId) { await fetch('/api/roles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, workerId }) }); await refreshStatus(); }
+
+// ===== 自定义角色：新增 / 保存（改职责 + 改绑定）/ 删除 =====
+async function saveRole(role, btn) {
+  const labelEl = document.querySelector(`.role-label-input[data-role="${role}"]`);
+  const workerEl = document.querySelector(`.role-worker-select[data-role="${role}"]`);
+  const label = labelEl ? labelEl.value.trim() : '';
+  const workerId = workerEl ? workerEl.value : '';
+  if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+  try {
+    const r = await fetch('/api/roles/upsert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: role, label, workerId }) }).then(x => x.json());
+    if (!r.ok) alert(r.error || '保存角色失败');
+  } finally {
+    await refreshStatus();
+  }
+}
+async function addRole() {
+  const nameEl = document.getElementById('newRoleName');
+  const labelEl = document.getElementById('newRoleLabel');
+  const workerEl = document.getElementById('newRoleWorker');
+  const name = (nameEl.value || '').trim();
+  const label = (labelEl.value || '').trim();
+  const workerId = workerEl ? workerEl.value : '';
+  if (!name) return alert('请输入角色 ID');
+  if (!/^[\w\u4e00-\u9fa5-]{1,40}$/.test(name)) return alert('角色 ID 仅支持 1–40 位字母/数字/下划线/连字符/中文');
+  if (statusData && statusData.roles && statusData.roles[name]) {
+    if (!confirm(`角色「${name}」已存在，是否覆盖它的职责与绑定？`)) return;
+  }
+  const r = await fetch('/api/roles/upsert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, label, workerId }) }).then(x => x.json());
+  if (!r.ok) return alert(r.error || '新增角色失败');
+  nameEl.value = ''; labelEl.value = '';
+  await refreshStatus();
+}
+async function deleteRole(role) {
+  if (!confirm(`确定删除角色「${role}」？它的绑定关系也会一并移除。`)) return;
+  const r = await fetch('/api/roles/' + encodeURIComponent(role), { method: 'DELETE' }).then(x => x.json());
+  if (!r.ok) return alert(r.error || '删除失败');
+  await refreshStatus();
+}
 async function runProbe() { const b = document.getElementById('btnProbe'); b.disabled = true; try { const d = await fetch('/api/probe', { method: 'POST' }).then(r => r.json()); document.getElementById('dispatchOutput').textContent = d.output || d.error; } finally { b.disabled = false; } }
 
 async function sendTestTask() {

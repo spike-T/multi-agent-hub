@@ -194,6 +194,56 @@ const requestHandler = async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'Invalid role or workerId' });
     }
 
+    // 自定义角色：新增 / 改职责 / 改绑定（upsert，按 name 定位）
+    const ROLE_NAME_RE = /^[\w\u4e00-\u9fa5-]{1,40}$/;
+    if (req.method === 'POST' && pathname === '/api/roles/upsert') {
+      const body = await readJsonBody(req);
+      const name = String(body.name || body.role || '').trim();
+      if (!ROLE_NAME_RE.test(name)) {
+        return sendJson(res, 400, { ok: false, error: '角色 ID 仅支持 1–40 位字母/数字/下划线/连字符/中文' });
+      }
+      const currentCfg = loadConfig();
+      currentCfg.roles = currentCfg.roles || {};
+      currentCfg.roleBindings = currentCfg.roleBindings || {};
+      const isNew = !currentCfg.roles[name];
+      const label = String(body.label ?? currentCfg.roles[name]?.label ?? '').trim() || name;
+      const perms = Array.isArray(body.permissions)
+        ? body.permissions.map(s => String(s).trim()).filter(Boolean)
+        : (Array.isArray(currentCfg.roles[name]?.permissions) ? currentCfg.roles[name].permissions : ['read_repo']);
+      let boundWorker = '';
+      if (body.workerId !== undefined) {
+        const wid = String(body.workerId || '').trim();
+        if (wid && !currentCfg.workers[wid]) {
+          return sendJson(res, 400, { ok: false, error: `未知 workerId: ${wid}` });
+        }
+        boundWorker = wid;
+        if (wid) currentCfg.roleBindings[name] = wid;
+        else delete currentCfg.roleBindings[name];
+      } else {
+        boundWorker = currentCfg.roleBindings[name] || '';
+      }
+      currentCfg.roles[name] = { label, permissions: perms };
+      saveConfig(currentCfg);
+      const wLabel = boundWorker && currentCfg.workers[boundWorker] ? currentCfg.workers[boundWorker].label : '未绑定';
+      pushEvent('info', 'Router', isNew ? `新增角色 [${name}]（${label}）→ ${wLabel}` : `更新角色 [${name}]（${label}）→ ${wLabel}`);
+      return sendJson(res, 200, { ok: true, role: { name, ...currentCfg.roles[name] }, roles: currentCfg.roles, roleBindings: currentCfg.roleBindings });
+    }
+
+    // 删除自定义角色（同时移除绑定关系）
+    const roleDelMatch = pathname.match(/^\/api\/roles\/([^/]+)$/);
+    if (req.method === 'DELETE' && roleDelMatch) {
+      const name = decodeURIComponent(roleDelMatch[1]);
+      const currentCfg = loadConfig();
+      if (!currentCfg.roles || !currentCfg.roles[name]) {
+        return sendJson(res, 404, { ok: false, error: '角色不存在' });
+      }
+      delete currentCfg.roles[name];
+      if (currentCfg.roleBindings) delete currentCfg.roleBindings[name];
+      saveConfig(currentCfg);
+      pushEvent('warn', 'Router', `已删除角色 [${name}]`);
+      return sendJson(res, 200, { ok: true, roles: currentCfg.roles, roleBindings: currentCfg.roleBindings });
+    }
+
     // Full task detail (brief.md + receipt.done.md + meta.json)
     const taskDetailMatch = pathname.match(/^\/api\/tasks\/([^/]+)$/);
     if (req.method === 'GET' && taskDetailMatch) {
