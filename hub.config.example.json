@@ -2,7 +2,7 @@
   "panelPort": 18900,
   "geminiMasterHubHealthUrl": "",
 
-  "_说明": "改下面每个 worker 的 exePath / command 为你机器上的实际路径。secret 之外的字段都可以在面板里改，或直接重启服务生效。",
+  "_说明": "先复制为 hub.config.json，再把各 worker 的 exePath / command 改为实际路径；仅本地配置可以在面板中写入。请勿提交真实路径或 secret。",
 
   "roleBindings": {
     "architect": "codex_cli",
@@ -64,7 +64,7 @@
       "label": "WorkBuddy (CDP)",
       "driver": "cdp_desktop",
       "processName": "WorkBuddy-app",
-      "exePath": "D:\\apps\\workbuddy\\WorkBuddy-app.exe",
+      "exePath": "D:\\<你的路径>\\WorkBuddy-app.exe",
       "cdpPort": 9234,
       "pageUrlIncludes": "renderer/index.html",
       "targetModelKeyword": "",
@@ -108,7 +108,7 @@
       "label": "Claude Code CLI (无头)",
       "driver": "cli",
       "cliKind": "claude",
-      "command": "D:\\apps\\claude\\claude.cmd",
+      "command": "D:\\<你的路径>\\claude.cmd",
       "argsTemplate": [
         "--dangerously-skip-permissions",
         "-p",

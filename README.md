@@ -28,7 +28,7 @@ Role（角色：architect / coder / reviewer ...）
 ## 快速开始
 
 1. 解压到任意目录（不要放 C 盘根目录就行），确认 `node -v` ≥ 22。
-2. 编辑 `hub.config.json`，把每个 worker 的 `exePath` / `command` 改成你机器上的真实路径（用 `<你的用户名>` 占位的地方）。
+2. 首次使用，在 PowerShell 中进入项目目录，运行 `if (!(Test-Path -LiteralPath 'hub.config.json')) { Copy-Item -LiteralPath 'hub.config.example.json' -Destination 'hub.config.json' }`；也可以直接启动，程序在配置不存在时自动复制示例。仅编辑本地 `hub.config.json`，把每个 worker 的 `exePath` / `command` 改成真实路径。已有配置不会被示例覆盖。
 3. 启动：
    - 双击 `launch-panel.vbs`（后台起服务 + 打开浏览器），或
    - 命令行 `npm start` / 双击 `start-hub.cmd`
@@ -38,6 +38,10 @@ Role（角色：architect / coder / reviewer ...）
 5. 在面板里填 prompt → 选 worker → 派单；或直接用 API 派单。
 
 > 第一次用建议先只配 1 个 worker（`claude_cli` 或 `codex_cli` 最容易通），跑通后再加桌面端。
+
+## 旧版工作区升级（保留已有配置）
+
+旧版 `hub.config.json` 曾被 Git 跟踪。**拉取新版前，请先把它复制到仓库之外**，确认备份能读且包含你原有的 worker、角色与绑定；否则 Git 可能拒绝拉取，或者移除旧的未修改配置。若有本地修改导致 Git 拒绝拉取，在确认备份无误后仅恢复旧版被跟踪的配置文件，再拉取新版。升级完毕后，将备份复制回项目目录的 `hub.config.json`，重启 Hub。不要强制添加本地配置到 Git。
 
 ## 配置说明（`hub.config.json`）
 
@@ -150,5 +154,5 @@ scripts/                Codex 额度看门狗
 
 - 各客户端登录态、会员/套餐额度由客户端自身管理，本工具不改、不绕；额度上限仍然是各家账号的上限。
 - 桌面端驱动靠 UI 自动化 + DOM 选择器，客户端升级可能失效；请只在你自己有权限的账号/机器上使用，并自行确认不违反对应产品的使用条款。
-- 不要把 `hub.config.json` 里的本机路径、账号信息直接公开；仓库自带脱敏示例配置。
+- 不要把 `hub.config.json` 里的本机路径、账号信息直接公开；仓库只跟踪脱敏的 `hub.config.example.json`；本地 `hub.config.json` 已在 `.gitignore` 中排除。
 - 许可证：**CC BY-NC-SA 4.0（不可商用）**，全文见 [`LICENSE`](LICENSE)，版权与禁止商用声明见 [`NOTICE.md`](NOTICE.md)；二次分发/修改须保留署名、LICENSE 与非商业声明。

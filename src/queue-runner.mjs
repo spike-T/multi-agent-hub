@@ -12,6 +12,7 @@ export const HUB_ROOT = path.resolve(__dirname, '..');
 export const TASKS_DIR = path.join(HUB_ROOT, '.hub', 'tasks');
 export const QUEUES_DIR = path.join(HUB_ROOT, '.hub', 'queues');
 export const CONFIG_PATH = path.join(HUB_ROOT, 'hub.config.json');
+const CONFIG_EXAMPLE_PATH = path.join(HUB_ROOT, 'hub.config.example.json');
 
 fs.mkdirSync(TASKS_DIR, { recursive: true });
 fs.mkdirSync(QUEUES_DIR, { recursive: true });
@@ -19,6 +20,19 @@ fs.mkdirSync(QUEUES_DIR, { recursive: true });
 const queueControllers = new Map();
 
 export function loadConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  // A fresh checkout has only the example. Never overwrite an existing local config.
+  try {
+    fs.copyFileSync(CONFIG_EXAMPLE_PATH, CONFIG_PATH, fs.constants.COPYFILE_EXCL);
+  } catch (err) {
+    if (err.code !== 'EEXIST') {
+      throw new Error(`无法初始化 hub.config.json：请确认 hub.config.example.json 存在。${err.message}`, { cause: err });
+    }
+  }
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 }
 

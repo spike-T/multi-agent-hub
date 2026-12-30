@@ -5,3 +5,6 @@ data/
 
 # deps (项目零依赖，留个兜底)
 node_modules/
+
+# machine-local configuration (never commit)
+/hub.config.json

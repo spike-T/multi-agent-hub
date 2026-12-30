@@ -11,7 +11,8 @@
     "test:cdp": "node src/test-cdp-driver.mjs",
     "test:webhook": "node src/test-webhook.mjs",
     "test:dispatched": "node src/test-dispatched-by.mjs",
-    "watchdog:codex": "node scripts/codex-quota-watchdog.mjs"
+    "watchdog:codex": "node scripts/codex-quota-watchdog.mjs",
+    "test:config": "node src/test-local-config.mjs"
   },
   "engines": {
     "node": ">=22"

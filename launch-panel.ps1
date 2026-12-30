@@ -2,6 +2,10 @@
 $ErrorActionPreference = "SilentlyContinue"
 $hubRoot = $PSScriptRoot
 $cfgPath = Join-Path $hubRoot "hub.config.json"
+# Fresh checkout: read the default port from the same template Node will initialize.
+if (-not (Test-Path -LiteralPath $cfgPath)) {
+  $cfgPath = Join-Path $hubRoot "hub.config.example.json"
+}
 $panelPort = 18900
 try {
   $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
