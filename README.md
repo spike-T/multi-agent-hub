@@ -1,10 +1,5 @@
 # Multi-Agent Hub
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-orange.svg)](LICENSE)
-[![Commercial Use: Prohibited](https://img.shields.io/badge/Commercial%20Use-Prohibited-red.svg)](LICENSE)
-
-> **🚫 不可商用**：本项目采用 [CC BY-NC-SA 4.0（知识共享 署名-非商业性使用-相同方式共享 4.0 国际）](LICENSE)。允许个人及非商业用途的复制、修改、分发，须**署名**、**不得用于商业目的**、衍生作品须以**相同许可证**共享；任何商业用途（公司内部生产使用、SaaS、转售、付费服务、集成进商业产品）需另行取得版权方书面授权。
-
 把本机已登录的几个 AI 客户端（桌面端 App + 无头 CLI）当成可调度的执行器，用一个本地看板统一派单、串行跑流水线、失败自动换人、跑完自验收。
 
 - 零 npm 依赖，纯 Node ESM（需要 **Node.js ≥ 22**，Windows）
@@ -155,4 +150,8 @@ scripts/                Codex 额度看门狗
 - 各客户端登录态、会员/套餐额度由客户端自身管理，本工具不改、不绕；额度上限仍然是各家账号的上限。
 - 桌面端驱动靠 UI 自动化 + DOM 选择器，客户端升级可能失效；请只在你自己有权限的账号/机器上使用，并自行确认不违反对应产品的使用条款。
 - 不要把 `hub.config.json` 里的本机路径、账号信息直接公开；仓库只跟踪脱敏的 `hub.config.example.json`；本地 `hub.config.json` 已在 `.gitignore` 中排除。
-- 许可证：**CC BY-NC-SA 4.0（不可商用）**，全文见 [`LICENSE`](LICENSE)，版权与禁止商用声明见 [`NOTICE.md`](NOTICE.md)；二次分发/修改须保留署名、LICENSE 与非商业声明。
+## 许可证 / License
+
+本项目采用 [CC BY-NC-SA 4.0](LICENSE)，仅限非商业用途。允许非商业使用、修改和分发；二次分发/修改须保留原作者署名、LICENSE 与非商业声明，衍生作品须以相同许可证共享。商业用途需另行取得版权方书面授权。
+
+完整条款见 [LICENSE](LICENSE)，版权及使用说明见 [NOTICE.md](NOTICE.md)。
